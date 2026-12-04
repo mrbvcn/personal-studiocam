@@ -1,0 +1,90 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Controller</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#000;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:manipulation}
+button{font:inherit;color:#fff;background:#262626;border:0;border-radius:14px}
+button:active{filter:brightness(1.6);transform:scale(.97)}
+#app{height:100dvh;display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.team,.mid{display:flex;flex-direction:column;gap:8px;min-height:0}
+.name{text-align:center;font-weight:700;font-size:max(2.6vh,13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.score{text-align:center;font-size:min(20vh,16vw);font-weight:800;color:#3dff6a;line-height:1;font-variant-numeric:tabular-nums}
+.pts{flex:1;display:flex;gap:8px;min-height:0}
+.pts .big{flex:3;font-size:min(11vh,9vw);font-weight:800;background:#e9e9e9;color:#000}
+.pts .small{flex:1;font-size:min(5vh,4vw);background:#3a1a1a}
+.row{display:flex;align-items:center;gap:8px;height:12vh}
+.row .lbl{flex:1;font-size:max(2.6vh,13px);color:#ffb000}.row .lbl b{color:#fff;font-size:1.4em}
+.row button{width:15vw;max-width:90px;height:100%;font-size:max(4vh,20px);font-weight:700}
+.to{height:11vh;font-size:max(2.8vh,14px);background:#33290f}.to b{color:#ffb000}
+#clock{text-align:center;font-size:min(17vh,11vw);font-weight:800;color:#ff3b30;font-variant-numeric:tabular-nums;line-height:1}
+.per{display:flex;align-items:center;gap:8px;height:9vh}
+.per span{flex:1;text-align:center;font-size:max(4vh,18px);font-weight:700;color:#ff3b30}
+.per button{width:20%;height:100%;font-size:max(3.4vh,16px)}
+#go{flex:1;font-size:min(14vh,9vw);font-weight:800;border-radius:22px;background:#1fa84a}
+#go.run{background:#d92d20}
+.bot{display:flex;gap:8px;height:10vh}.bot button{flex:1;font-size:max(2.6vh,13px)}
+#poss.on{background:#ffb000;color:#000}
+#sheet{position:fixed;inset:0;background:#000d;display:none;z-index:5}
+#sheet.open{display:block}
+#panel{position:absolute;inset:3vh 6vw;background:#161616;border-radius:18px;padding:14px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+#panel h3{grid-column:1/3;display:flex;justify-content:space-between;font-size:18px}
+.f{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.f label{width:100%;font-size:13px;color:#999}
+input,select{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #444;background:#000;color:#fff;user-select:text;-webkit-user-select:text}
+.f button{padding:10px 14px}.danger{background:#5a1a1a!important}
+#rot{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;text-align:center;font-size:22px;z-index:9;padding:30px}
+@media (orientation:portrait){#rot{display:flex}}
+#off{position:fixed;top:0;left:0;right:0;background:#d92d20;text-align:center;font-size:13px;padding:2px;display:none;z-index:8}
+</style></head><body>
+<div id="off">Connessione persa, riconnessione…</div>
+<div id="rot">Ruota il telefono in orizzontale</div>
+<div id="app">
+ <section class="team" data-i="0"></section>
+ <section class="mid">
+  <div id="clock">--:--</div>
+  <div class="per"><span id="per">1QT</span></div>
+  <button id="go" data-e="toggle">START</button>
+  <div class="bot"><button id="poss" data-e="poss">⇄ Possesso</button><button id="menu">⚙ Menu</button></div>
+ </section>
+ <section class="team" data-i="1"></section>
+</div>
+<div id="sheet"><div id="panel">
+ <h3>Menu <button id="close">Chiudi</button></h3>
+ <div class="f"><label>Imposta tempo (min / sec)</label><input id="mm" type="number" inputmode="numeric" min="0" max="99" placeholder="min"><input id="ss" type="number" inputmode="numeric" min="0" max="59" placeholder="sec"><button id="setT">Imposta</button></div>
+ <div class="f"><label>Periodo (azzera il cronometro)</label><button data-e="period" data-d="-1">−</button><b id="per2" style="flex:1;text-align:center;font-size:20px">1QT</b><button data-e="period" data-d="1">+</button></div>
+ <div class="f"><label>Regolamento</label><select id="preset"><option>FIBA</option><option>NBA</option></select></div>
+ <div class="f"><label>Nomi squadre</label><input id="n0" maxlength="14"><input id="n1" maxlength="14"><button id="setN">Salva</button></div>
+ <div class="f"><label>Cronometro</label><button data-e="resetclock">Azzera al valore del periodo</button></div>
+ <div class="f" style="grid-column:1/3"><a href="/regia/" style="color:#ffb000;font-size:16px">Apri la Regia (diretta, anteprima e sovraimpressione)</a></div>
+ <div class="f" style="grid-column:1/3"><button class="danger" id="newg">Nuova partita…</button></div>
+</div></div>
+<script src="/shared/conn.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll(".team").forEach(t=>t.innerHTML=`<div class="name"></div><div class="score">0</div>
+<div class="pts"><button class="big" data-e="score" data-d="1">+1</button><button class="small" data-e="score" data-d="-1">−1</button></div>
+<div class="row"><span class="lbl">Falli <b class="fl">0</b></span><button data-e="foul" data-d="-1">−</button><button data-e="foul" data-d="1">+</button></div>
+<button class="to" data-e="timeout">Timeout usati <b>0</b></button>`);
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-e]"); if(!b)return;
+  const t=b.closest(".team"); Conn.send({t:b.dataset.e,team:t?+t.dataset.i:undefined,d:b.dataset.d?+b.dataset.d:1});
+  if(b.dataset.e==="toggle"&&navigator.vibrate)navigator.vibrate(30);
+});
+$("menu").onclick=()=>$("sheet").classList.add("open");
+$("close").onclick=()=>$("sheet").classList.remove("open");
+$("setT").onclick=()=>{Conn.send({t:"settime",min:+$("mm").value||0,sec:+$("ss").value||0});$("sheet").classList.remove("open")};
+$("setN").onclick=()=>{Conn.send({t:"names",names:[$("n0").value,$("n1").value]});$("sheet").classList.remove("open")};
+$("preset").onchange=e=>Conn.send({t:"preset",name:e.target.value});
+$("newg").onclick=()=>{if(confirm("Azzerare punteggi, falli e cronometro?")){Conn.send({t:"newgame"});$("sheet").classList.remove("open")}};
+Conn.connect("control",s=>{
+  document.querySelectorAll(".team").forEach(t=>{const i=+t.dataset.i;
+    t.querySelector(".name").textContent=s.names[i];t.querySelector(".score").textContent=s.score[i];
+    t.querySelector(".fl").textContent=s.fouls[i];t.querySelector(".to b").textContent=s.timeouts[i]});
+  $("per").textContent=$("per2").textContent=Conn.PERIODS[s.period];
+  $("go").textContent=s.running?"STOP":"START";$("go").classList.toggle("run",s.running);
+  $("poss").classList.toggle("on",s.poss>=0);$("poss").textContent=s.poss>=0?`⇄ Possesso: ${s.names[s.poss]}`:"⇄ Possesso";
+  $("preset").value=s.preset;
+  if(!$("sheet").classList.contains("open")){$("n0").value=s.names[0];$("n1").value=s.names[1]}
+},ok=>$("off").style.display=ok?"none":"block");
+setInterval(()=>{if(Conn.state)$("clock").textContent=Conn.fmt(Conn.left())},100);
+</script></body></html>

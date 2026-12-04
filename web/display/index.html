@@ -1,0 +1,61 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Tabellone</title>
+<style>
+/* Per un font LCD: copia scoreboard.ttf in web/shared/ e verrà usato in automatico */
+@font-face{font-family:Scoreboard;src:url(/shared/scoreboard.ttf)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:#fff;overflow:hidden}
+body{font-family:Scoreboard,"Arial Narrow",system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+main{height:100vh;display:flex;flex-direction:column;padding:1.5vh 1.5vw;text-align:center}
+.top{flex:42;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+#time{color:#ff3b30;font-size:min(34vh,21vw);line-height:.85}
+#time.end{animation:blink .5s steps(2) 6}
+@keyframes blink{50%{opacity:.15}}
+#per{color:#ff3b30;font-size:min(9vh,6vw);line-height:1;margin-top:1vh}
+.teams{flex:58;display:grid;grid-template-columns:1fr 1fr;min-height:0;border-top:.3vh solid #222}
+.team{display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-width:0;min-height:0;padding:1vh 1vw 0}
+.team+.team{border-left:.3vh solid #222}
+.name{white-space:nowrap;line-height:1.05;max-width:100%}
+.score{flex:1;display:flex;align-items:center;justify-content:center;color:#3dff6a;font-size:min(40vh,25vw);line-height:.85}
+.meta{display:flex;justify-content:center;gap:2.4vw;font-size:min(7vh,5vw);color:#ffb000;align-items:center;line-height:1.2}
+.meta b{color:#fff}
+.poss{border:.35vh solid #444;color:#444;padding:0 1.2vw;border-radius:99px}.poss.on{border-color:#ffb000;color:#000;background:#ffb000}
+#qr{position:fixed;right:2vw;bottom:2vh;background:#111;border:1px solid #333;padding:1vh;text-align:center;font:600 max(1.6vh,12px) system-ui;color:#ccc}
+#qr img{display:block;height:min(22vh,160px);background:#fff;padding:6px;margin:0 auto 4px}
+#snd{position:fixed;left:1vw;bottom:1vh;font:600 max(1.6vh,12px) system-ui;color:#888;cursor:pointer}
+</style></head><body>
+<main>
+ <div class="top"><div id="time">10:00</div><div id="per"></div></div>
+ <div class="teams">
+  <div class="team"><div class="name" id="n0"></div><div class="score" id="s0">0</div><div class="meta" id="m0"></div></div>
+  <div class="team"><div class="name" id="n1"></div><div class="score" id="s1">0</div><div class="meta" id="m1"></div></div>
+ </div>
+</main>
+<div id="qr" hidden><img src="/qr.svg" alt="QR controller"><div>Controller:<br><span id="url"></span></div></div>
+<div id="snd">🔇 Tocca per attivare il suono</div>
+<script src="/shared/conn.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let audioOK=false,lastBuzz=null,ctx;
+const unlock=()=>{if(audioOK)return;audioOK=true;$("snd").hidden=true;ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume()};
+addEventListener("click",unlock);addEventListener("keydown",unlock);
+function buzz(){
+  const a=new Audio("/data/Buzzer.wav");
+  a.play().catch(()=>{ if(!ctx)return; const o=ctx.createOscillator(),g=ctx.createGain(); o.type="square";o.frequency.value=440;
+    o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.4,ctx.currentTime);o.start();o.stop(ctx.currentTime+1.5)});
+  $("time").classList.remove("end");void $("time").offsetWidth;$("time").classList.add("end");
+}
+fetch("/info").then(r=>r.json()).then(i=>$("url").textContent=i.control.replace("http://",""));
+Conn.connect("display",(s,m)=>{
+  $("qr").hidden=m.controllers>0;
+  for(const i of [0,1]){
+    const n=$("n"+i);n.textContent=s.names[i];n.style.fontSize=`min(10vh,${(74/Math.max(s.names[i].length,6)).toFixed(1)}vw)`;
+    $("s"+i).textContent=s.score[i];
+    $("m"+i).innerHTML=`<span>FALLI <b>${s.fouls[i]}</b></span><span>TO <b>${s.timeouts[i]}</b></span><span class="poss ${s.poss===i?"on":""}">POSS</span>`;
+  }
+  $("per").textContent=Conn.PERIODS[s.period];
+  if(lastBuzz!==null&&s.buzz>lastBuzz)buzz();
+  lastBuzz=s.buzz;
+});
+(function tick(){ if(Conn.state)$("time").textContent=Conn.fmt(Conn.left()); requestAnimationFrame(tick)})();
+</script></body></html>

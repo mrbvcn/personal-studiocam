@@ -1,0 +1,187 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Regia</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#000;color:#fff;font-family:system-ui,sans-serif;padding:max(12px,env(safe-area-inset-top)) 12px 40px;line-height:1.4}
+main{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+section{background:#161616;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+h2{font-size:17px;color:#ffb000}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>label:first-child{min-width:150px}
+input[type=text],input[type=password],input[type=number],select{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #444;background:#000;color:#fff}
+input[type=range]{flex:1}
+button,.btn{font:inherit;color:#fff;background:#333;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;text-decoration:none;text-align:center}
+button:active{filter:brightness(1.5)}
+#go{background:#1fa84a;font-weight:800;font-size:19px;padding:16px}#go.run{background:#d92d20}
+#st{font-weight:800;font-size:20px}#st.live{color:#ff3b30}
+.hint{color:#999;font-size:13px}#err{color:#ff8a80;font-size:13px;word-break:break-word}
+.links{display:flex;gap:14px;flex-wrap:wrap}.links div{text-align:center;font-size:13px;color:#ccc;max-width:150px;word-break:break-all}
+.links img{width:130px;background:#fff;padding:5px;border-radius:8px;display:block;margin:0 auto 4px}.links a{color:#ffb000}
+/* anteprima */
+#pvw{position:relative;aspect-ratio:16/9;background:#111;border-radius:10px;overflow:hidden}
+#pv{width:100%;height:100%;object-fit:contain;display:block}
+#pvmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#888;text-align:center;padding:10px;font-size:14px}
+#pvw.on #pvmsg{display:none}
+/* tabellone */
+#clk{font-size:56px;font-weight:800;color:#ff3b30;font-variant-numeric:tabular-nums;text-align:center;line-height:1}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tm{background:#0d0d0d;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.tm .sc{font-size:64px;font-weight:800;color:#3dff6a;text-align:center;line-height:1;font-variant-numeric:tabular-nums}
+.tm .pts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tm .pts button{padding:12px 0;font-weight:800;font-size:18px}.tm .pts .p{background:#e9e9e9;color:#000}.tm .pts .m{background:#3a1a1a}
+.mini{display:flex;align-items:center;gap:8px;justify-content:space-between;color:#ffb000;font-size:14px}.mini b{color:#fff;font-size:18px}
+.mini button{padding:8px 14px}
+#poss.on{background:#ffb000;color:#000}
+.danger{background:#5a1a1a}
+</style></head><body><main>
+<div class="col">
+<section>
+ <div class="row"><span id="st">Offline</span><span class="hint" id="ph"></span></div>
+ <div id="pvw"><video id="pv" muted playsinline></video><div id="pvmsg">L'anteprima del programma compare quando sei in diretta. Prima, ripresa e grafiche si vedono sul telefono</div></div>
+ <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="prevon"> Anteprima anche fuori diretta (il telefono invia un video leggero: usa un po' più di batteria)</label>
+ <div class="row"><button id="go" style="flex:1">Vai in diretta</button><button id="flip">Gira camera</button></div>
+ <div class="hint" id="info"></div><div id="err"></div>
+</section>
+<section id="sb"><h2>Tabellone</h2>
+ <div id="clk">--:--</div>
+ <div class="row"><button id="tog" style="flex:2;font-weight:800;font-size:18px">START</button><button data-e="period" data-d="-1">−</button><b id="per" style="min-width:50px;text-align:center;color:#ff3b30;font-size:20px">1QT</b><button data-e="period" data-d="1">+</button></div>
+ <div class="teams" id="teams"></div>
+ <div class="row"><button id="poss" style="flex:1">⇄ Possesso</button><button data-e="resetclock">Azzera tempo</button></div>
+ <div class="row"><label>Imposta tempo</label><input type="number" id="mm" min="0" max="99" placeholder="min"><input type="number" id="ss" min="0" max="59" placeholder="sec"><button id="setT">Imposta</button></div>
+ <div class="row"><label>Regolamento</label><select id="preset"><option>FIBA</option><option>NBA</option></select><button class="danger" id="newg">Nuova partita…</button></div>
+ <div class="hint">Scorciatoie: barra spaziatrice = start/stop cronometro.</div>
+</section>
+</div>
+<div class="col">
+<section><h2>Collegamenti</h2>
+ <div class="links" id="links"></div>
+ <div class="hint">Studio: il telefono mostrerà un avviso sul certificato la prima volta. Tocca Avanzate, poi Procedi. Il telefono si limita a riprendere e a mostrare l'immagine con le grafiche; tutto il resto si comanda da qui.</div>
+</section>
+<section><h2>Dove trasmettere</h2>
+ <div id="dests" style="display:flex;flex-direction:column;gap:10px"></div>
+ <div class="row"><label>Qualità</label><select id="q"><option value="480:1500">480p, 1,5 Mbps</option><option value="720:3500">720p, 3,5 Mbps</option><option value="1080:5500">1080p, 5,5 Mbps</option></select></div>
+ <div class="hint" id="up"></div>
+</section>
+<section id="ov"><h2>Sovraimpressione</h2>
+ <div class="row"><label><input type="checkbox" id="bug"> Tabellino</label><select id="bugpos"><option value="tl">In alto a sinistra</option><option value="tc">In alto al centro</option></select></div>
+ <div class="row"><label><input type="checkbox" id="wmshow"> Watermark</label><select id="wmpos"><option value="br">In basso a destra</option><option value="tr">In alto a destra</option><option value="bl">In basso a sinistra</option><option value="tl">In alto a sinistra</option></select></div>
+ <div class="row"><label>Dimensione</label><input type="range" id="wmsize" min="3" max="30"></div>
+ <div class="row"><label>Opacità</label><input type="range" id="wmop" min="10" max="100"></div>
+ <div class="row"><label>Testo (se non c'è un logo)</label><input type="text" id="wmtext" maxlength="40" placeholder="Nome del canale"></div>
+ <div class="row"><label>Logo</label><input type="file" id="wmfile" accept="image/*"><button id="wmclear">Rimuovi logo</button></div>
+</section>
+</div>
+</main>
+<script src="/shared/conn.js"></script>
+<script>
+const $=id=>document.getElementById(id),D=["twitch","youtube","facebook","custom","local"];
+const NAME={twitch:"Twitch",youtube:"YouTube",facebook:"Facebook",custom:"Altro (RTMP)",local:"Registra sul computer"};
+$("dests").innerHTML=D.map(k=>`<div class="row"><label><input type="checkbox" id="on_${k}"> ${NAME[k]}</label>`+
+ (k==="local"?`<span class="hint">salva una copia .mkv in data/rec (utile per provare)</span>`:`<input type="password" id="key_${k}" autocomplete="off">`)+`</div>`).join("");
+fetch("/info").then(r=>r.json()).then(i=>{
+  $("links").innerHTML=[["studio","Studio (camera del telefono)"],["control","Controller (punti, da telefono)"],["display","Tabellone (schermo)"]].map(([k,n])=>
+   `<div><img src="/qr.svg?u=${encodeURIComponent(i[k])}" alt=""><a href="${i[k]}" target="_blank">${n}</a><br>${i[k].replace(/^https?:\/\//,"")}</div>`).join("")});
+const set=(el,v,p="value")=>{if(document.activeElement!==el)el[p]=v};
+
+/* ---- anteprima del programma inviata dal telefono ---- */
+/* ---- anteprima: video H.264 leggero dal computer, riprodotto con ~3 s di buffer per essere sempre fluido ---- */
+const pv=$("pv");let ms=null,sb=null,q=[],pvAt=0,chain=Promise.resolve();
+function pump(){
+  if(!sb||sb.updating||!q.length)return;
+  try{sb.appendBuffer(q.shift())}
+  catch(e){if(e.name==="QuotaExceededError")trim(true)}
+}
+function trim(force){  // toglie il video già visto, così la memoria non cresce durante partite lunghe
+  if(!sb||sb.updating||!pv.buffered.length)return;
+  const st=pv.buffered.start(0),cur=pv.currentTime;
+  if(cur-st>(force?4:15))try{sb.remove(st,cur-3)}catch(e){}
+}
+function pvReset(init){
+  delete pv.dataset.ok;
+  if(!window.MediaSource){$("pvmsg").textContent="Questo browser non supporta l'anteprima: usa Chrome, Edge o Safari";return}
+  if(pv.src)URL.revokeObjectURL(pv.src);
+  q=[];sb=null;ms=new MediaSource();pv.src=URL.createObjectURL(ms);
+  ms.addEventListener("sourceopen",()=>{
+    const u=new Uint8Array(init);let i=0;
+    for(;i<u.length-8;i++)if(u[i]===0x61&&u[i+1]===0x76&&u[i+2]===0x63&&u[i+3]===0x43)break;  // box "avcC": profilo e livello del video
+    const h=n=>u[i+n].toString(16).padStart(2,"0"),codec=i<u.length-8?`avc1.${h(5)}${h(6)}${h(7)}`:"avc1.42C01F";
+    try{sb=ms.addSourceBuffer(`video/mp4; codecs="${codec}"`)}catch(e){$("pvmsg").textContent="Anteprima non supportata dal browser";return}
+    sb.mode="sequence";sb.addEventListener("updateend",pump);q.push(init);pump();
+  },{once:true});
+}
+Conn.onbin=b=>{chain=chain.then(async()=>{  // i blocchi vengono elaborati in ordine
+  const buf=await b.arrayBuffer(),tag=new Uint8Array(buf,0,1)[0],data=buf.slice(1);
+  pvAt=Date.now();
+  if(tag===73)pvReset(data);else if(tag===70&&sb){q.push(data);pump()}
+})};
+setInterval(()=>{  // mantiene ~3 s di margine contro i rallentamenti di rete
+  if(!sb||!pv.buffered.length){$("pvw").classList.toggle("on",false);return}
+  const end=pv.buffered.end(pv.buffered.length-1),ahead=end-pv.currentTime;
+  if(pv.paused&&ahead>=(pv.dataset.ok?3:1.8))pv.play().then(()=>pv.dataset.ok=1).catch(()=>{});  // primo avvio rapido, poi margine pieno
+  else if(!pv.paused&&ahead<.1)pv.pause();
+  if(ahead>9)pv.currentTime=end-4;
+  pv.playbackRate=ahead>5.5?1.08:ahead<2.5?.88:1;  // all'inizio rallenta un po' per costruirsi il margine di ~3 s
+  $("pvw").classList.toggle("on",Date.now()-pvAt<5000&&!pv.paused);
+  trim(false);
+},250);
+
+$("prevon").onchange=e=>Conn.send({t:"prev",on:e.target.checked});
+$("flip").onclick=()=>Conn.send({t:"flip"});
+
+/* ---- diretta e destinazioni ---- */
+function saveCfg(){
+  const dest={};D.forEach(k=>{dest[k]={on:$("on_"+k).checked};const i=$("key_"+k);if(i&&i.value.trim()){dest[k].key=i.value.trim();i.value=""}});
+  const[h,kbps]=$("q").value.split(":").map(Number);Conn.send({t:"cfg",dest,video:{h,kbps}});
+}
+$("dests").onchange=saveCfg;$("q").onchange=saveCfg;
+function saveOv(){Conn.send({t:"ov",bug:$("bug").checked,bugpos:$("bugpos").value,
+ wm:{show:$("wmshow").checked,pos:$("wmpos").value,size:+$("wmsize").value,opacity:+$("wmop").value,text:$("wmtext").value}})}
+$("ov").oninput=saveOv;$("ov").onchange=saveOv;
+$("wmfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  const r=await fetch("/wm",{method:"POST",body:f,headers:{"Content-Type":f.type}});if(!r.ok)alert(await r.text());e.target.value=""};
+$("wmclear").onclick=()=>Conn.send({t:"wmclear"});
+$("go").onclick=()=>Conn.send({t:Conn.stream&&Conn.stream.live?"stopstream":"golive"});
+
+/* ---- tabellone ---- */
+$("teams").innerHTML=[0,1].map(i=>`<div class="tm" data-i="${i}"><input type="text" class="nm" maxlength="14"><div class="sc">0</div>
+ <div class="pts"><button class="m" data-e="score" data-d="-1">−1</button><button class="p" data-e="score" data-n="1">+1</button><button class="p" data-e="score" data-n="2">+2</button><button class="p" data-e="score" data-n="3">+3</button></div>
+ <div class="mini"><span>Falli <b class="fl">0</b></span><span><button data-e="foul" data-d="-1">−</button> <button data-e="foul" data-d="1">+</button></span></div>
+ <div class="mini"><span>Timeout <b class="to">0</b></span><button data-e="timeout">+</button></div></div>`).join("");
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-e]");if(!b)return;const t=b.closest(".tm");
+  Conn.send({t:b.dataset.e,team:t?+t.dataset.i:undefined,d:b.dataset.d?+b.dataset.d:1,n:b.dataset.n?+b.dataset.n:1});
+});
+$("tog").onclick=()=>Conn.send({t:"toggle"});
+$("poss").onclick=()=>Conn.send({t:"poss"});
+$("setT").onclick=()=>{Conn.send({t:"settime",min:+$("mm").value||0,sec:+$("ss").value||0});$("mm").value=$("ss").value=""};
+$("preset").onchange=e=>Conn.send({t:"preset",name:e.target.value});
+$("newg").onclick=()=>{if(confirm("Azzerare punteggi, falli e cronometro?"))Conn.send({t:"newgame"})};
+document.querySelectorAll(".nm").forEach(i=>i.onchange=()=>Conn.send({t:"names",names:[...document.querySelectorAll(".nm")].map(x=>x.value)}));
+addEventListener("keydown",e=>{if(e.code==="Space"&&!/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)){e.preventDefault();Conn.send({t:"toggle"})}});
+
+Conn.connect("regia",(s,m)=>{
+  const st=m.stream,o=s.overlay,w=o.wm;
+  $("st").textContent=st.live?"IN DIRETTA":"Offline";$("st").className=st.live?"live":"";
+  $("go").textContent=st.live?"Termina la diretta":"Vai in diretta";$("go").className=st.live?"run":"";
+  set($("prevon"),st.prev_on,"checked");
+  $("pvmsg").textContent=!m.studios?"Apri Studio sul telefono e tocca Avvia camera":st.live?"Avvio dell'anteprima…":st.prev_on?"Avvio dell'anteprima…":"Anteprima disattivata: attivala qui sotto per vedere l'inquadratura";
+  $("ph").textContent=m.studios?"Telefono collegato":"Telefono non collegato: apri Studio sul telefono";
+  $("info").textContent=st.live?`Invio a ${st.bitrate||"..."}, velocità ${st.speed||"..."}`:"";
+  $("err").textContent=!st.ffmpeg?"ffmpeg non trovato sul computer: installalo con brew install ffmpeg":(st.err?"Ultimo messaggio ffmpeg: "+st.err:"");
+  let n=0;D.forEach(k=>{const d=st.dest[k];set($("on_"+k),d.on,"checked");if(d.on&&k!=="local")n++;
+    const i=$("key_"+k);if(i)i.placeholder=d.hint?`salvata, finisce con ${d.hint}`:(k==="custom"?"indirizzo rtmp completo":"chiave di stream")});
+  set($("q"),`${st.video.h}:${st.video.kbps}`);
+  $("up").textContent=n?`Upload necessario: circa ${(n*st.video.kbps/1000).toFixed(1)} Mbps (${n} destinazion${n>1?"i":"e"} online)`:"";
+  set($("bug"),o.bug,"checked");set($("bugpos"),o.bugpos);set($("wmshow"),w.show,"checked");set($("wmpos"),w.pos);
+  set($("wmsize"),w.size);set($("wmop"),w.opacity);set($("wmtext"),w.text);
+  document.querySelectorAll(".tm").forEach(t=>{const i=+t.dataset.i;
+    set(t.querySelector(".nm"),s.names[i]);t.querySelector(".sc").textContent=s.score[i];
+    t.querySelector(".fl").textContent=s.fouls[i];t.querySelector(".to").textContent=s.timeouts[i]});
+  $("per").textContent=Conn.PERIODS[s.period];
+  $("tog").textContent=s.running?"STOP":"START";$("tog").style.background=s.running?"#d92d20":"#1fa84a";
+  $("poss").classList.toggle("on",s.poss>=0);$("poss").textContent=s.poss>=0?`⇄ Possesso: ${s.names[s.poss]}`:"⇄ Possesso";
+  set($("preset"),s.preset);
+});
+setInterval(()=>{if(Conn.state)$("clk").textContent=Conn.fmt(Conn.left())},100);
+</script></body></html>
